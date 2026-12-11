@@ -1,0 +1,33 @@
+<form action="https://api.21t.cc/payment-form" method="POST">
+    <!-- Mandatory fields -->
+    <!-- Replace with your Live Key ID (or Test Key ID) from https://21t.cc/payment-gateway/apis/apikey -->
+    <input type="hidden" name="merchant_id" value="YOUR_MERCHANT_KEY_ID">
+    <input type="hidden" name="order_id" value="ORD_10001">
+    <input type="hidden" name="amount" value="600">
+    <input type="hidden" name="currency" value="INR">
+    <!-- Tpay supports 30+ currencies -->
+
+    <!-- Optional: Item details -->
+    <input type="hidden" name="item_name" value="Handcrafted item">
+    <input type="hidden" name="item_image" value="https://api.21t.cc/logo.png">
+    <input type="hidden" name="description" value="Item description">
+    <input type="hidden" name="merchantname" value="ABC Brand">
+
+    <!-- Optional: Customer details -->
+    <input type="hidden" name="name" value="John Doe">
+    <input type="hidden" name="email" value="john@example.com">
+    <input type="hidden" name="contact" value="+919898567687">
+
+    <!-- Optional: Checkout configuration -->
+    <input type="hidden" name="test_mode" value="0">
+    <input type="hidden" name="notes" value="{}">
+    <input type="hidden" name="theme" value="#F58220">
+
+    <!-- Optional: Callback URLs -->
+    <input type="hidden" name="return_url" value="https://example.com/success">
+    <input type="hidden" name="cancel_url" value="https://example.com/cancel">
+    <input type="hidden" name="notify_url" value="https://example.com/ipn">
+    <input type="hidden" name="image_url" value="https://api.21t.cc/logo.png">
+
+    <button type="submit">Pay Now</button>
+</form>

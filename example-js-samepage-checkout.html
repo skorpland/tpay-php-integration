@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tpay Same Page JS Checkout</title>
+</head>
+<body>
+
+<form method="post" id="pgPaymentForm">
+    <!-- Mandatory fields: replace merchant_id with your Key ID from https://21t.cc/payment-gateway/apis/apikey -->
+    <input type="hidden" name="merchant_id" value="admin">
+    <input type="hidden" name="order_id" id="pgOrderId" value="12345">
+    <input type="hidden" name="amount" value="100">
+    <input type="hidden" name="currency" value="INR">
+
+    <!-- Item details -->
+    <input type="hidden" name="item_name" value="Handcrafted item">
+    <input type="hidden" name="item_image" value="https://api.21t.cc/logo.png">
+    <input type="hidden" name="description" value="Item description">
+    <input type="hidden" name="merchantname" value="ABC Brand">
+
+    <!-- Customer details -->
+    <input type="hidden" name="name" value="John Doe">
+    <input type="hidden" name="email" value="john@example.com">
+    <input type="hidden" name="contact" value="+919898567687">
+
+    <!-- Checkout configuration -->
+    <input type="hidden" name="test_mode" value="0">
+    <input type="hidden" name="upi_only" value="0">
+    <input type="hidden" name="notes" value="{}">
+    <input type="hidden" name="theme" value="#F58220">
+
+    <!-- URL configuration (leave return_url blank to display confirmation inline) -->
+    <input type="hidden" name="return_url" value="https://example.com/success">
+    <input type="hidden" name="cancel_url" value="https://example.com/cancel">
+    <input type="hidden" name="notify_url" value="https://example.com/ipn">
+    <input type="hidden" name="image_url" value="https://api.21t.cc/logo.png">
+
+    <button type="submit">Pay Now</button>
+</form>
+
+<div id="pgValidationMessage" style="margin-top:12px;font-family:sans-serif;font-size:14px;"></div>
+<div class="pg-show-till-loading" style="display:none;margin-top:8px;font-family:sans-serif;font-size:13px;">Processing payment...</div>
+
+<script src="https://api.21t.cc/form/jquery.js"></script>
+<script src="https://api.21t.cc/form/checkout.js"></script>
+
+<script>
+$(function () {
+    function isHttpUrl(url) {
+        return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+    }
+
+    if (!$('#pgOrderId').val()) {
+        $('#pgOrderId').val('ORD_' + Date.now());
+    }
+
+    $('#pgPaymentForm').on('submit', function (e) {
+        e.preventDefault();
+        $('#pgValidationMessage').empty();
+
+        var $form = $(this);
+        var amount = parseFloat($form.find('[name="amount"]').val());
+        var currency = String($form.find('[name="currency"]').val() || 'INR').toUpperCase();
+        var order_id = $form.find('[name="order_id"]').val() || ('ORD_' + Date.now());
+        var merchant_id = $.trim($form.find('[name="merchant_id"]').val() || '');
+        var item_name = $form.find('[name="item_name"]').val() || order_id;
+
+        if (!merchant_id || merchant_id === 'YOUR_MERCHANT_KEY_ID') {
+            $('#pgValidationMessage').text('Set your Tpay merchant_id before testing checkout.');
+            return;
+        }
+        if (!Number.isFinite(amount) || amount <= 0) {
+            $('#pgValidationMessage').text('Invalid payment amount.');
+            return;
+        }
+
+        var name = $form.find('[name="name"]').val() || '';
+        var merchantname = $form.find('[name="merchantname"]').val() || merchant_id;
+        var email = $form.find('[name="email"]').val() || '';
+        var contact = $form.find('[name="contact"]').val() || '';
+        var description = $form.find('[name="description"]').val() || '';
+        var image_url = $form.find('[name="image_url"]').val() || '';
+        var themeColor = $form.find('[name="theme"]').val() || '#F58220';
+        var testMode = String($form.find('[name="test_mode"]').val() || '0') === '1' || merchant_id.indexOf('_') !== -1;
+        var upiOnly = String($form.find('[name="upi_only"]').val() || '0') === '1' ? 1 : 0;
+        var return_url = $form.find('[name="return_url"]').val() || '';
+        var cancel_url = $form.find('[name="cancel_url"]').val() || '';
+        var notify_url = $form.find('[name="notify_url"]').val() || '';
+
+        // INR uses decimal rupee amount; other currencies use minor units (x100).
+        var tpayAmount = currency === 'INR'
+            ? amount.toFixed(2)
+            : Math.round(amount * 100);
+
+        var tpayPaymentId = null;
+
+        var options = {
+            key: merchant_id,
+            mode: testMode ? 'test' : 'live',
+            order_id: order_id,
+            item_name: item_name,
+            merchantname: merchantname,
+            description: description,
+            image: image_url,
+            email: email,
+            contact: contact,
+            upi_only: upiOnly,
+            return_url: return_url,
+            cancel_url: cancel_url,
+            notify_url: notify_url,
+            amount: tpayAmount,
+            currency: currency,
+            name: 'Pay to ' + merchantname + ' (INV#' + order_id + ')',
+            theme: {
+                color: themeColor
+            },
+
+            handler: function (response) {
+                tpayPaymentId = response && response.tpay_payment_id ? response.tpay_payment_id : null;
+                if (!tpayPaymentId) {
+                    $('#pgValidationMessage').text('Payment ID was not received.');
+                    return;
+                }
+
+                // Recommended in production: verify signature on your backend via POST https://api.21t.cc/payment-verify
+                // or GET https://api.21t.cc/api/v1/orders/{order_id} before fulfilling the order.
+                if (response && isHttpUrl(response.redirect_url)) {
+                    $('.pg-show-till-loading').show();
+                    window.location.href = response.redirect_url;
+                    return;
+                }
+
+                if (isHttpUrl(return_url)) {
+                    try {
+                        var dest = new URL(return_url.trim());
+                        dest.searchParams.set('order_id', order_id);
+                        dest.searchParams.set('tpay_payment_id', tpayPaymentId);
+                        if (response.tpay_signature) {
+                            dest.searchParams.set('tpay_signature', response.tpay_signature);
+                        }
+                        if (response.verify_code) {
+                            dest.searchParams.set('verify_code', response.verify_code);
+                        }
+                        dest.searchParams.set('status', 'captured');
+                        $('.pg-show-till-loading').show();
+                        window.location.href = dest.toString();
+                        return;
+                    } catch (err) {}
+                }
+
+                $('.pg-show-till-loading').hide();
+                var safeOrder = $('<div>').text(order_id).html();
+                var safePayId = $('<div>').text(tpayPaymentId).html();
+                $('#pgValidationMessage').html(
+                    '<div style="padding:12px 14px;border-radius:8px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;">' +
+                    '<strong>Payment Confirmed</strong><br>' +
+                    'Order ID: <code>' + safeOrder + '</code><br>' +
+                    'Payment ID: <code>' + safePayId + '</code>' +
+                    '</div>'
+                );
+            },
+
+            prefill: {
+                name: name,
+                email: email,
+                contact: contact
+            },
+
+            modal: {
+                ondismiss: function () {
+                    $('.pg-show-till-loading').hide();
+                    if (tpayPaymentId === null && isHttpUrl(cancel_url)) {
+                        window.location.href = cancel_url.trim();
+                    }
+                }
+            }
+        };
+
+        try {
+            var checkout = new Tpay(options);
+            checkout.open();
+        } catch (error) {
+            console.error('Tpay Checkout Error:', error);
+            $('#pgValidationMessage').text('Unable to initialize checkout.');
+        }
+    });
+});
+</script>
+
+</body>
+</html>
