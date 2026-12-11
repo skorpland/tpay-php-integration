@@ -1,4 +1,4 @@
-# PHP SDK for Tpay Payment Gateway
+# PHP integration for Tpay Payment Gateway
 
 Lightweight PHP integration kit and sample scripts for Tpay Payment Gateway (`https://api.21t.cc/`).
 
